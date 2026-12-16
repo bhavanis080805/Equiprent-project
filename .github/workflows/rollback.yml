@@ -1,0 +1,103 @@
+name: Equipment Rental Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: "Enter previous successful commit SHA"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: equipment-rental-production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Restore previous release
+        shell: bash
+        env:
+          RELEASE: ${{ inputs.release_sha }}
+          RECOVERY: ${{ secrets.RECOVERY_BUCKET }}
+          BUCKET: ${{ secrets.RELEASE_BUCKET }}
+          INSTANCE: ${{ secrets.EC2_INSTANCE_ID }}
+
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$RELEASE" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "Invalid release SHA."
+            exit 1
+          fi
+
+          echo "Downloading recovery package..."
+
+          aws s3 cp \
+            "s3://$RECOVERY/releases/$RELEASE.zip" \
+            release.zip
+
+          aws s3 cp \
+            "s3://$RECOVERY/releases/$RELEASE.txt" \
+            manifest.txt
+
+          EXPECTED_HASH=$(sed -n 's/^sha256=//p' manifest.txt)
+
+          ACTUAL_HASH=$(sha256sum release.zip | awk '{print $1}')
+
+          if [[ ! "$EXPECTED_HASH" =~ ^[0-9a-fA-F]{64}$ ]] ||
+             [ "$ACTUAL_HASH" != "$EXPECTED_HASH" ]; then
+            echo "Recovery package verification failed."
+            exit 1
+          fi
+
+          echo "Recovery package verified."
+
+          export EXPECTED_HASH
+
+          node <<'NODE'
+          const fs = require("fs");
+
+          const { BUCKET, RECOVERY, RELEASE, EXPECTED_HASH } = process.env;
+
+          const commands = [
+            "set -eu",
+            "mkdir -p /opt/equipment-rental",
+            `aws s3 cp "s3://${BUCKET}/scripts/deploy.sh" /opt/equipment-rental/deploy.sh`,
+            "chmod +x /opt/equipment-rental/deploy.sh",
+            `/opt/equipment-rental/deploy.sh "${RECOVERY}" "releases/${RELEASE}.zip" "${EXPECTED_HASH}"`
+          ];
+
+          fs.writeFileSync(
+            "params.json",
+            JSON.stringify({
+              commands,
+              executionTimeout: ["600"]
+            })
+          );
+          NODE
+
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "$INSTANCE" \
+            --document-name AWS-RunShellScript \
+            --parameters file://params.json \
+            --query "Command.CommandId" \
+            --output text)
+
+          aws ssm wait command-executed \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$INSTANCE"
+
+          echo "Rollback completed successfully."
