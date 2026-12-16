@@ -1,0 +1,1 @@
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');const c={window:{}};vm.runInNewContext(fs.readFileSync('js/pricing.js','utf8'),c);test('7 day discount',()=>assert.equal(c.window.Pricing.line({rate:400},{quantity:1,start:'2027-01-01',end:'2027-01-07'}).total,2520));

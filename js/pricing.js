@@ -1,0 +1,1 @@
+window.Pricing={days(a,b){const x=Date.parse(a+'T00:00:00Z'),y=Date.parse(b+'T00:00:00Z');return Number.isFinite(x)&&Number.isFinite(y)?Math.round((y-x)/86400000)+1:0},line(item,row){const days=this.days(row.start,row.end),gross=days*item.rate*row.quantity;return {days,total:gross-(days>=7?Math.round(gross*.1):0)}},money(n){return '₹'+n.toLocaleString('en-IN')}};

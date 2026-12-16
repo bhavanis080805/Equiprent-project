@@ -1,0 +1,39 @@
+# Terraform working directory
+**/.terraform/
+
+# Terraform state files
+*.tfstate
+*.tfstate.*
+
+# Terraform variable files
+*.tfvars
+*.tfvars.json
+
+# Terraform plan files
+*.tfplan
+tfplan
+
+
+# Terraform crash logs
+crash.log
+crash.*.log
+
+# Terraform backup files
+*.tf.backup
+
+# AWS credentials
+.aws/
+
+# Environment files
+.env
+.env.*
+
+# SSH private keys
+*.pem
+*.key
+
+# Python cache
+__pycache__/
+
+# Node.js dependencies
+node_modules/
