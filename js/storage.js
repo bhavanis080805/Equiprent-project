@@ -1,0 +1,1 @@
+window.Store={get(k,def){try{return JSON.parse(localStorage.getItem('equiprent_'+k))??def}catch{return def}},set(k,v){localStorage.setItem('equiprent_'+k,JSON.stringify(v))}};
