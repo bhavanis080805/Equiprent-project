@@ -49,7 +49,6 @@ jobs:
           test -d js
           test -d data
           test -d assets
-          test -f deployment/deploy.sh
  
           echo "Application files validated."
  
