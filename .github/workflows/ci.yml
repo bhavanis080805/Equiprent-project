@@ -1,29 +1,29 @@
 name: Equipment Rental CI
-
+ 
 on:
   pull_request:
     branches: [develop, main]
-
+ 
   push:
     branches: [develop]
-
+ 
 permissions:
   contents: read
-
+ 
 jobs:
   test:
     name: Test Application
     runs-on: ubuntu-latest
-
+ 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
+ 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
+ 
       - name: Install dependencies
         run: |
           if [ -f package-lock.json ]; then
@@ -31,45 +31,52 @@ jobs:
           else
             npm install --no-package-lock
           fi
-
+ 
       - name: Run unit tests
         run: npm test
-
+ 
       - name: Validate JavaScript syntax
         shell: bash
         run: |
           set -euo pipefail
-
-          for file in js/*.js data/*.js; do
+          shopt -s nullglob
+ 
+          files=(js/*.js data/*.js)
+ 
+          for file in "${files[@]}"; do
             node --check "$file"
           done
-
+ 
       - name: Validate website files
         shell: bash
         run: |
+          set -euo pipefail
+ 
           test -f index.html
           test -f css/styles.css
           test -d assets/equipment
           test -f data/equipment.json
-
+ 
           echo "Website files validated."
-
+ 
   terraform:
     name: Validate Terraform
     runs-on: ubuntu-latest
-
+ 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
+ 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
-
+ 
       - name: Terraform Format Check
-        run: terraform fmt -check
-
+        run: terraform fmt -check -recursive infra
+ 
       - name: Terraform Init
+        working-directory: ./infra
         run: terraform init -backend=false
-
+ 
       - name: Terraform Validate
+        working-directory: ./infra
         run: terraform validate
