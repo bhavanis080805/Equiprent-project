@@ -1,0 +1,1 @@
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');const c={window:{}};vm.runInNewContext(fs.readFileSync('js/validation.js','utf8'),c);test('invalid calendar date',()=>assert.equal(c.window.Validation.date('2027-02-30'),false));
