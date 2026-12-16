@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>EquipRent | Equipment Rental</title>
+
+    <link rel="stylesheet" href="css/styles.css?v=9">
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header class="site-header">
+        <div class="container header-inner">
+
+            <button
+                type="button"
+                id="menuToggle"
+                class="hamburger"
+                aria-label="Open menu"
+                aria-controls="menuPanel"
+                aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <a class="brand" href="index.html#index">
+                Equip<span>Rent</span>
+            </a>
+
+            <span class="version-tag">v1.0.0</span>
+
+            <a href="index.html#cart" class="cart-link" aria-label="View rental cart">
+                <svg class="cart-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                    <circle cx="9" cy="20" r="1.5"></circle>
+                    <circle cx="19" cy="20" r="1.5"></circle>
+                    <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 8H6"></path>
+                </svg>
+                Cart <b id="cartCount">0</b>
+            </a>
+
+        </div>
+    </header>
+
+    <!-- SIDE MENU -->
+    <div id="menuBackdrop" class="backdrop" hidden></div>
+
+    <nav id="menuPanel" class="side-menu" aria-label="Main menu" hidden>
+
+        <div class="menu-top">
+            <strong>EquipRent</strong>
+
+            <button id="menuClose" type="button" aria-label="Close menu">
+                ✕
+            </button>
+        </div>
+
+        <a href="index.html#index">Home</a>
+        <a href="index.html#catalog">Catalog</a>
+        <a href="index.html#cart">Rental cart</a>
+        <a href="index.html#reservation">Reserve</a>
+        <a href="index.html#rentals">My rentals</a>
+        <a href="index.html#about">About</a>
+
+    </nav>
+
+    <main>
+
+        <!-- HOME PAGE -->
+        <section class="spa-page" id="page-index" data-page="index" hidden>
+
+            <section class="hero">
+                <div class="container">
+
+                    <span class="eyebrow">
+                        RENT SMART. BUILD BETTER.
+                    </span>
+
+                    <h1>
+                        Right equipment.<br>
+                        <span>Right when you need it.</span>
+                    </h1>
+
+                    <p>
+                        Rent construction, maintenance and everyday
+                        equipment with clear daily prices.
+                    </p>
+
+                    <a class="btn btn-black" href="index.html#catalog">
+                        Browse equipment →
+                    </a>
+
+                </div>
+            </section>
+
+            <section class="section container">
+
+                <h2>Equipment for every project</h2>
+
+                <div class="features">
+
+                    <article>
+                        <h3>6 categories</h3>
+                        <p>Find the right tools and machines.</p>
+                    </article>
+
+                    <article>
+                        <h3>One rental cart</h3>
+                        <p>Book several products together.</p>
+                    </article>
+
+                    <article>
+                        <h3>Simple reservations</h3>
+                        <p>Confirm and manage your rentals.</p>
+                    </article>
+
+                </div>
+
+            </section>
+
+        </section>
+
+        <!-- CATALOG PAGE -->
+        <section class="spa-page" id="page-catalog" data-page="catalog" hidden>
+
+            <section class="section container">
+
+                <span class="eyebrow">OUR COLLECTION</span>
+
+                <h1>Equipment catalog</h1>
+
+                <p>Choose from 18 products in six categories.</p>
+
+                <div class="filters">
+
+                    <label>
+                        Search
+                        <input id="searchInput" type="search">
+                    </label>
+
+                    <label>
+                        Category
+                        <select id="categoryFilter">
+                            <option value="all">All categories</option>
+                        </select>
+                    </label>
+
+                    <button id="searchButton" type="button" class="btn btn-sky">Search</button>
+                    <button id="clearFilters" type="button" class="btn btn-outline">Clear</button>
+
+                </div>
+
+                <p id="resultsCount"></p>
+                <p id="catalogMessage" class="hint"></p>
+                <div id="equipmentGrid" class="equipment-grid"></div>
+
+            </section>
+
+        </section>
+
+        <!-- CART PAGE -->
+        <section class="spa-page" id="page-cart" data-page="cart" hidden>
+
+            <section class="section container">
+
+                <span class="eyebrow">RENTAL CART</span>
+                <h1>Your equipment</h1>
+
+                <div id="cartItems"></div>
+
+                <aside class="summary">
+                    <div class="summary-line">
+                        <span>Products</span>
+                        <b id="summaryProducts">0</b>
+                    </div>
+                    <div class="summary-line">
+                        <span>Units</span>
+                        <b id="summaryUnits">0</b>
+                    </div>
+                    <div class="summary-line big">
+                        <span>Estimated total</span>
+                        <b id="summaryTotal">₹0</b>
+                    </div>
+                    <p id="cartError" class="validation-error"></p>
+                    <a id="checkoutBtn" href="index.html#reservation" class="btn btn-sky full">Continue to reservation</a>
+                </aside>
+
+            </section>
+
+        </section>
+
+        <!-- RESERVATION PAGE -->
+        <section class="spa-page" id="page-reservation" data-page="reservation" hidden>
+
+            <section class="section container">
+
+                <span class="eyebrow">CHECKOUT</span>
+                <h1>Reservation details</h1>
+
+                <form id="reservationForm" class="summary">
+                    <div class="form-field">
+                        <label for="customerName">Full name</label>
+                        <input id="customerName" name="customerName" type="text" pattern="[A-Za-z .'-]+" title="Enter letters only" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="customerPhone">Phone number</label>
+                        <input id="customerPhone" name="customerPhone" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" title="Enter a 10-digit phone number" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="customerEmail">Email address</label>
+                        <input id="customerEmail" name="customerEmail" type="email" required>
+                    </div>
+
+                    <div id="checkoutItems"></div>
+                    <div class="summary-line big">
+                        <span>Total</span>
+                        <b id="checkoutTotal">₹0</b>
+                    </div>
+                    <p id="reservationError" class="validation-error"></p>
+                    <button type="submit" class="btn btn-sky full">Confirm reservation</button>
+                </form>
+
+            </section>
+
+        </section>
+
+        <!-- CONFIRMATION PAGE -->
+        <section class="spa-page" id="page-confirmation" data-page="confirmation" hidden>
+
+            <section class="section container">
+
+                <div class="confirmation">
+                    <span class="eyebrow">CONFIRMED</span>
+                    <h1>Reservation complete</h1>
+                    <p id="confirmationDetails"></p>
+                    <a class="btn btn-black" href="index.html#rentals">View my rentals</a>
+                </div>
+
+            </section>
+
+        </section>
+
+        <!-- RENTALS PAGE -->
+        <section class="spa-page" id="page-rentals" data-page="rentals" hidden>
+
+            <section class="section container">
+
+                <span class="eyebrow">YOUR BOOKINGS</span>
+                <h1>My rentals</h1>
+                <div id="rentalsList"></div>
+
+            </section>
+
+        </section>
+
+        <!-- ABOUT PAGE -->
+        <section class="spa-page" id="page-about" data-page="about" hidden>
+
+            <section class="section container about-page">
+
+                <header class="about-intro">
+                    <span class="eyebrow">ABOUT THIS PROJECT</span>
+                    <h1>Equipment rental, made easier to plan.</h1>
+                    <p class="about-lead">
+                        EquipRent is a simple equipment-rental experience for people planning a build,
+                        a home improvement, an outdoor job, or a deep clean. It brings browsing,
+                        rental planning, and reservation details together in one place.
+                    </p>
+                    <div class="about-facts" aria-label="EquipRent at a glance">
+                        <span><strong>18</strong> equipment options</span>
+                        <span><strong>6</strong> equipment categories</span>
+                        <span><strong>Clear</strong> daily rates</span>
+                    </div>
+                </header>
+
+                <section class="about-overview" aria-labelledby="about-purpose-heading">
+                    <article class="about-panel">
+                        <span class="eyebrow">THE IDEA</span>
+                        <h2 id="about-purpose-heading">The right tool for the job, without the guesswork</h2>
+                        <p>
+                            Many projects need specialist equipment for only a short time. EquipRent
+                            helps make that choice more straightforward: compare the available items,
+                            check their daily prices and stock, then collect the equipment you need in
+                            a single rental cart.
+                        </p>
+                        <p>
+                            The catalog brings together power tools, power equipment, access equipment,
+                            construction machinery, garden and outdoor tools, and cleaning equipment.
+                            Whether the task is a quick repair or a larger project, the goal is to make
+                            the options easy to understand before you reserve.
+                        </p>
+                    </article>
+                    <aside class="about-panel about-principle">
+                        <span class="about-principle-mark" aria-hidden="true">01</span>
+                        <h2>Plan with clarity</h2>
+                        <p>
+                            See the daily rate and availability for each item, choose your rental dates,
+                            and review your estimated total before completing reservation details.
+                        </p>
+                    </aside>
+                </section>
+
+                <section class="about-workflow" aria-labelledby="about-workflow-heading">
+                    <div class="about-section-heading">
+                        <span class="eyebrow">HOW IT WORKS</span>
+                        <h2 id="about-workflow-heading">From browsing to booking in three steps</h2>
+                    </div>
+                    <ol class="about-steps">
+                        <li>
+                            <span class="about-step-number">1</span>
+                            <div>
+                                <h3>Find your equipment</h3>
+                                <p>Browse the catalog, search by name, or narrow the list by category.</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="about-step-number">2</span>
+                            <div>
+                                <h3>Build your rental</h3>
+                                <p>Add one or more items, set quantities and rental dates, and review the estimate.</p>
+                            </div>
+                        </li>
+                        <li>
+                            <span class="about-step-number">3</span>
+                            <div>
+                                <h3>Submit your details</h3>
+                                <p>Provide your contact information to complete the reservation and review it in My rentals.</p>
+                            </div>
+                        </li>
+                    </ol>
+                </section>
+
+                <section class="about-details" aria-label="Project features">
+                    <article class="about-detail-card">
+                        <span class="eyebrow">A THOUGHTFUL CATALOG</span>
+                        <h2>Useful choices for different kinds of work</h2>
+                        <p>
+                            The collection spans everyday DIY, construction, access, garden, and
+                            cleaning tasks. Each listing includes a category, daily rate, stock
+                            information, and a short description to support comparison.
+                        </p>
+                    </article>
+                    <article class="about-detail-card">
+                        <span class="eyebrow">A CLEAR RENTAL SUMMARY</span>
+                        <h2>Know what is in your plan</h2>
+                        <p>
+                            The cart brings selected items and dates together. Its estimate is based on
+                            each item's daily rate, quantity, and rental duration, so you can review
+                            your plan before submitting reservation details.
+                        </p>
+                    </article>
+                    <article class="about-detail-card">
+                        <span class="eyebrow">EASY TO REVISIT</span>
+                        <h2>Keep track of your rentals</h2>
+                        <p>
+                            Use the My rentals page to review reservations saved in this browser.
+                            The interface is designed to keep the main steps accessible from the menu.
+                        </p>
+                    </article>
+                </section>
+
+                <div class="about-cta">
+                    <div>
+                        <h2>Ready to plan your next project?</h2>
+                        <p>Explore the catalog and find the equipment that fits the work.</p>
+                    </div>
+                    <a class="btn btn-sky" href="index.html#catalog">Browse equipment <span aria-hidden="true">→</span></a>
+                </div>
+
+            </section>
+
+        </section>
+
+    </main>
+
+    <footer class="footer">
+        <div class="container footer-inner">
+            <p>&copy; 2026 EquipRent</p>
+        </div>
+    </footer>
+
+    <script src="data/equipment.js?v=4"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/validation.js"></script>
+    <script src="js/pricing.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/router.js"></script>
+    <script src="js/catalog.js?v=4"></script>
+    <script src="js/search.js"></script>
+    <script src="js/reservation.js?v=4"></script>
+
+</body>
+
+</html>
+           
