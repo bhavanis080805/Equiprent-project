@@ -1,0 +1,271 @@
+EQUIPRENT LOCAL SRE AND OBSERVABILITY GUIDE
+===========================================
+
+Purpose
+-------
+This guide explains how the local Docker monitoring stack works, how website
+requests become metrics, logs, and traces, and how to inspect that information
+in Grafana. The stack is intended for local development and demonstration.
+
+
+1. The monitoring stack at a glance
+-----------------------------------
+The Docker Compose project starts these services:
+
+- web: Serves the EquipRent website on port 8080 and exposes application
+  metrics on the internal Docker port 9464.
+- prometheus: Scrapes and stores numeric metrics from the web service.
+- loki: Stores searchable log lines.
+- alloy: Reads Docker container logs and sends them to Loki.
+- tempo: Receives, stores, and searches request traces.
+- otel-collector: Receives traces from the web service and forwards them to
+  Tempo.
+- grafana: Displays metrics, logs, and trace links in one dashboard.
+
+The services communicate over the private Docker Compose network. Prometheus,
+Loki, Tempo, the OpenTelemetry Collector, and the metrics endpoint are not
+published as host ports. This local setup publishes the website on host port
+8080 and Grafana on host port 3000 by default.
+
+On the current machine, another Grafana already uses port 3000. Therefore this
+project's Grafana is running on port 3001. Use GRAFANA_PORT=3001 in commands on
+this machine.
+
+
+2. What metrics, logs, and traces mean
+--------------------------------------
+Metrics are numbers recorded over time. They help answer questions such as:
+How many requests are arriving? How long are they taking? Are requests failing?
+
+Logs are individual event records. They explain what happened during a specific
+request, including its URL path, response status, duration, and correlation IDs.
+
+Traces show the work performed for one request. A trace contains spans, which
+are timed steps such as Express middleware and handling the HTTP request. The
+trace ID connects the trace to its matching log record.
+
+These three views complement each other:
+
+1. Use a metric to notice a change, such as a spike in request latency.
+2. Use logs to find the requests and statuses around that time.
+3. Open a log's trace link to inspect the timed work for that exact request.
+
+
+3. How a website request is monitored
+-------------------------------------
+1. A browser requests the EquipRent site at http://localhost:8080.
+2. The Node.js Express server in server.js returns the requested public file.
+   It serves index.html and the css, js, data, and assets directories. Other
+   paths return HTTP 404. The server does not publish its source files.
+3. OpenTelemetry auto-instrumentation creates trace spans for incoming HTTP
+   requests and Express middleware. The service is named equiprent-web.
+4. The request middleware measures the response duration and status. When the
+   response finishes, it writes one structured JSON log line to standard
+   output. The line includes the method, path, status, duration_ms, trace_id,
+   and span_id.
+5. The same middleware updates a Prometheus counter and a request-duration
+   histogram. Node process metrics are also registered.
+6. Prometheus scrapes the internal web:9464/metrics endpoint every 15 seconds.
+7. Grafana Alloy watches Docker containers through the Docker socket, reads
+   their standard output and error logs, and pushes those lines to Loki.
+8. The web service exports trace spans using OTLP over HTTP to the OpenTelemetry
+   Collector at otel-collector:4318.
+9. The Collector applies a memory limit and batches spans, then sends them to
+   Tempo over OTLP gRPC at tempo:4317.
+10. Grafana queries Prometheus and Loki for dashboard panels. It uses Tempo as
+    the target for links from log trace IDs.
+
+The first scrape and export take a little time. After starting the stack,
+allow roughly 15 to 60 seconds for fresh data to appear.
+
+
+4. Metrics collected
+--------------------
+The application defines these request metrics:
+
+- http_server_requests_total: Counter of completed HTTP requests. It has
+  method, path, status, and service_name labels.
+- http_server_request_duration_seconds: Histogram of request duration, also
+  labelled by method, path, and status. The histogram buckets range from 0.01
+  seconds to 5 seconds, plus an infinite bucket.
+- Default Node.js process metrics: Collected by prom-client, including runtime
+  and process statistics.
+
+Prometheus keeps metric samples for seven days in the prometheus-data Docker
+volume. Its scrape interval is 15 seconds.
+
+The Grafana dashboard calculates:
+
+- HTTP request rate: Requests per second grouped by method and status.
+- Request latency (p95): The 95th percentile estimated from the duration
+  histogram. This is a useful view of slower requests, but is not a guarantee
+  that every request finishes within that duration.
+- Requests (last 5 minutes): Increase in the request counter over five
+  minutes.
+- Server errors (last 5 minutes): Increase in requests whose status begins
+  with 5. A value of zero means no server errors were observed in that window.
+- Application metrics target up: Prometheus scrape health. A value of 1 means
+  the web metrics endpoint is responding; 0 means the scrape is failing.
+
+
+5. Logs and trace correlation
+-----------------------------
+Each finished request writes a JSON log line to the web container's stdout.
+Alloy discovers Docker containers and collects their logs. Loki indexes
+container labels and stores the log content. The dashboard filters for
+containers whose name contains "web" and parses each line as JSON.
+
+To follow one request from a log to its trace:
+
+1. Open the "Request logs with trace links" panel in Grafana.
+2. Expand a log row with the "See log details" control.
+3. Find the TraceID field and select "View Trace".
+4. Grafana opens Tempo Explore with the matching trace ID. The trace view shows
+   its request and middleware spans, their duration, and the response status.
+
+This correlation uses the trace_id written by the app and the Loki datasource's
+provisioned derived field. The link only works after the matching trace has
+arrived in Tempo.
+
+
+6. Grafana provisioning and dashboard panels
+---------------------------------------------
+Grafana is configured as code so that the local monitoring view appears
+without manually adding data sources or panels:
+
+- docker/grafana/provisioning/datasources/prometheus.yml provisions Prometheus,
+  Loki, and Tempo. Prometheus is the default datasource. Loki is configured to
+  create a View Trace link from each log's trace_id.
+- docker/grafana/provisioning/dashboards/dashboard.yml tells Grafana where to
+  load dashboard definitions from.
+- docker/grafana/dashboards/equiprent-overview.json defines the dashboard
+  titled "EquipRent - Local Overview" in the "EquipRent" folder.
+
+The dashboard refreshes every 10 seconds and initially shows the last hour.
+Its panels are:
+
+1. HTTP request rate.
+2. Request latency (p95).
+3. Requests (last 5 minutes).
+4. Server errors (last 5 minutes).
+5. Application metrics target up.
+6. Request logs with trace links.
+
+Grafana, Prometheus, Loki, Tempo, and Alloy data is stored in named Docker
+volumes, so it remains when containers are stopped and started again.
+
+
+7. Start and open the local setup
+---------------------------------
+Requirements: Docker Engine and the Docker Compose plugin.
+Run commands from the Equiprent-project directory.
+
+On a machine where port 3000 is available:
+
+    docker compose up --build -d
+
+Open the website and Grafana:
+
+    Website: http://localhost:8080
+    Grafana: http://localhost:3000
+
+On this machine, use port 3001 because port 3000 is already occupied:
+
+    GRAFANA_PORT=3001 docker compose up --build -d
+
+Then open:
+
+    Website: http://localhost:8080
+    EquipRent dashboard: http://localhost:3001/d/equiprent-local/equiprent-local-overview
+
+The default Grafana login is admin / admin. Grafana may ask to change the
+password on first sign-in. For a local demonstration, the password change can
+be skipped. Set a different initial password before starting with:
+
+    GRAFANA_ADMIN_PASSWORD=your-password GRAFANA_PORT=3001 docker compose up --build -d
+
+To see fresh data, open the website and browse to a few pages. Each request for
+an HTML, CSS, JavaScript, data, or asset file creates server telemetry. A
+request to an unknown path creates a 404 record, which is useful for seeing how
+errors appear in the metrics and logs.
+
+
+8. Useful Docker commands
+-------------------------
+Show service status:
+
+    docker compose ps
+
+Follow web application logs:
+
+    docker compose logs -f web
+
+Follow log collection activity:
+
+    docker compose logs -f alloy
+
+Follow trace collector activity:
+
+    docker compose logs -f otel-collector
+
+Restart or rebuild the stack after configuration changes:
+
+    GRAFANA_PORT=3001 docker compose up --build -d
+
+Stop containers but keep stored data:
+
+    docker compose down
+
+Stop containers and permanently delete stored Grafana, Prometheus, Loki, Tempo,
+and Alloy data:
+
+    docker compose down -v
+
+
+9. Troubleshooting
+------------------
+Dashboard shows no new metrics:
+- Open http://localhost:8080 and browse the site to generate requests.
+- Wait for at least one 15-second Prometheus scrape.
+- Run docker compose ps and confirm web and prometheus are running.
+- Check the web service with docker compose logs --tail=50 web.
+
+Dashboard shows no logs:
+- Confirm web requests have been generated.
+- Check docker compose ps and confirm both alloy and loki are running.
+- Check collection errors with docker compose logs --tail=50 alloy.
+- Alloy needs access to /var/run/docker.sock to read local container logs.
+
+A log has no View Trace link or its trace cannot be opened:
+- Confirm the web service and otel-collector are running.
+- Check docker compose logs --tail=50 otel-collector and docker compose logs
+  --tail=50 tempo.
+- Generate a new website request and wait briefly for trace export.
+- Confirm the log has a non-empty trace_id. Requests made before the tracing
+  service is ready may not have a trace ID.
+
+Grafana cannot start on the selected port:
+- Port 3000 is the default and may be used by another service.
+- Select another host port, for example GRAFANA_PORT=3001.
+- The number before the colon is the host port; Grafana itself always listens
+  on port 3000 inside the container.
+
+The Grafana browser console may show a 404 for the optional built-in Loki
+Explore application plugin. This warning does not prevent the provisioned
+metrics dashboard, Loki log panel, or the tested View Trace links from working.
+
+
+10. Scope and local-use notes
+-----------------------------
+This setup monitors HTTP requests handled by the Node.js web container. The
+EquipRent catalog, cart, and reservation logic runs in the browser as JavaScript.
+Those client-side actions are not currently exported as separate business
+metrics or browser traces. A page request is recorded, but actions such as
+adding an item to the cart are not distinct server events in this static-site
+architecture.
+
+All services are intended to stay on the local Docker network except the web
+and Grafana ports. Alloy has a read-only mount of the local Docker socket so it
+can discover containers and read logs. Treat this as a trusted local
+observability stack and do not expose its services directly to the public
+internet without adding suitable authentication and network controls.

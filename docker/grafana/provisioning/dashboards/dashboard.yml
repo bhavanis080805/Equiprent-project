@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: EquipRent
+    orgId: 1
+    folder: EquipRent
+    type: file
+    disableDeletion: true
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
